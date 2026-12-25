@@ -3,7 +3,7 @@ const http=require("node:http"),crypto=require("node:crypto"),fs=require("node:f
 const engine="http://127.0.0.1:11470", port=Number(process.env.PORT||10000);
 const token=process.env.SMARTPLAY_TOKEN;
 if(!/^[a-f0-9]{48,128}$/.test(token||""))throw Error("Configure SMARTPLAY_TOKEN");
-const auth=t=>t.length===token.length&&crypto.timingSafeEqual(Buffer.from(t),Buffer.from(token));
+const auth=t=>/^[a-f0-9]+$/.test(t)&&t.length===token.length&&crypto.timingSafeEqual(Buffer.from(t),Buffer.from(token));
 const appPath=process.env.APP_PATH||"/tmp/stremio-engine";
 fs.mkdirSync(appPath,{recursive:true});
 const child=spawn(process.execPath,["--max-old-space-size=240","server.js","--noCache"],{stdio:"inherit",env:{...process.env,APP_PATH:appPath,NO_HTTPS_SERVER:"1",CASTING_DISABLED:"1"}});
