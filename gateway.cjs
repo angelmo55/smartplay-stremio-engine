@@ -12,7 +12,8 @@ process.on("SIGTERM",()=>{child.kill("SIGTERM");process.exit(0)});
 const hashPattern=/^[0-9a-f]{40}$/;
 const idxPattern=/^(?:-1|0|[1-9][0-9]{0,3})$/;
 const pathPattern=/^(?:master\.m3u8|(?:video|audio|subtitle)[0-9]+\.m3u8|(?:video|audio)[0-9]+\/(?:init\.mp4|segment[0-9]+\.m4s)|subtitle[0-9]+\/segment[0-9]+\.vtt)$/;
-let session=null;
+let session=null,selfTest={status:"pending"};
+if(process.env.SMARTPLAY_SELFTEST!=="off"){const timer=setInterval(async()=>{try{await official("/heartbeat");clearInterval(timer);selfTest={status:"running"};selfTest=await require("./selftest.cjs")();console.log("SmartPlay self-test",JSON.stringify(selfTest));}catch(e){/* heartbeat not ready yet */}},2000);timer.unref();}
 function json(res,status,value){res.writeHead(status,{"content-type":"application/json","cache-control":"no-store"});res.end(JSON.stringify(value))}
 async function official(path,options={},timeout=10000){const r=await fetch(engine+path,{...options,signal:AbortSignal.timeout(timeout)});if(!r.ok)throw Error("Stremio HTTP "+r.status);return r.json()}
 function remove(old){if(!old)return;official("/"+old.hash+"/remove").catch(()=>{})}
@@ -63,7 +64,7 @@ const server=http.createServer(async(req,res)=>{
   if(req.method!=="GET"&&req.method!=="HEAD")return json(res,405,{error:"method"});
   const u=new URL(req.url,"http://local"),p=u.pathname.split("/").filter(Boolean);
   if(u.pathname==="/healthz"){
-    try{await official("/heartbeat");return json(res,200,{ready:true,engine:"Stremio 4.21.1"})}catch{return json(res,503,{ready:false})}
+    try{await official("/heartbeat");return json(res,200,{ready:true,engine:"Stremio 4.21.1",selfTest:selfTest})}catch{return json(res,503,{ready:false})}
   }
   if(p[0]!=="v1"||!auth(p[1]||""))return json(res,404,{error:"not found"});
   if(p[2]==="prepare"&&p.length===7&&hashPattern.test(p[3])&&idxPattern.test(p[4])&&/^\d{1,3}$/.test(p[5])&&/^\d{1,4}$/.test(p[6])){
